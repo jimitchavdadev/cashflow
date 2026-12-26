@@ -28,6 +28,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SEED_DEMO_ON_START: ${SEED_DEMO_ON_START:-true}
       DATABASE_URL: postgresql://cashflow:cashflow_dev_pass@postgres:5432/cashflow
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0
@@ -48,6 +50,8 @@ services:
       dockerfile: Dockerfile
     command: celery -A app.worker.celery_app worker -l info --concurrency=2
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SEED_DEMO_ON_START: ${SEED_DEMO_ON_START:-true}
       DATABASE_URL: postgresql://cashflow:cashflow_dev_pass@postgres:5432/cashflow
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/0

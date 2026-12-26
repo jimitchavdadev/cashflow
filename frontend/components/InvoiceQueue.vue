@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import { useCashflowApi, type InvoiceItem } from "~/composables/useCashflowApi";
 
-const props = defineProps<{
+defineProps<{
   invoices: InvoiceItem[];
   canEdit: boolean;
 }>();
@@ -15,9 +15,13 @@ const counterparty = ref("");
 const amount = ref("1200");
 const dueDate = ref(new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10));
 const error = ref("");
+const submitting = ref(false);
+const settlingId = ref<string | null>(null);
 
 async function addInvoice() {
+  if (submitting.value) return;
   error.value = "";
+  submitting.value = true;
   try {
     await request("/invoices", {
       method: "POST",
@@ -32,12 +36,23 @@ async function addInvoice() {
     emit("refreshed");
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Failed to save invoice";
+  } finally {
+    submitting.value = false;
   }
 }
 
 async function markPaid(id: string) {
-  await request(`/invoices/${id}/mark-paid`, { method: "POST" });
-  emit("refreshed");
+  if (settlingId.value) return;
+  error.value = "";
+  settlingId.value = id;
+  try {
+    await request(`/invoices/${id}/mark-paid`, { method: "POST" });
+    emit("refreshed");
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Failed to settle invoice";
+  } finally {
+    settlingId.value = null;
+  }
 }
 </script>
 
@@ -45,21 +60,24 @@ async function markPaid(id: string) {
   <div class="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
     <h2 class="text-sm font-semibold text-slate-900">Receivables & Payables Schedule</h2>
 
-    <form v-if="canEdit" class="grid grid-cols-1 sm:grid-cols-5 gap-2" @submit.prevent="addInvoice">
-      <select v-model="direction" aria-label="Invoice direction" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded">
+    <form v-if="canEdit" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2" @submit.prevent="addInvoice">
+      <select v-model="direction" aria-label="Invoice direction" class="w-full min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded">
         <option value="RECEIVABLE">Receivable (AR)</option>
         <option value="PAYABLE">Payable (AP)</option>
       </select>
-      <input v-model="counterparty" required placeholder="Counterparty" aria-label="Counterparty" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded sm:col-span-2" />
-      <input v-model="amount" type="number" step="0.01" required aria-label="Invoice amount" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded num-tabular" />
-      <div class="flex gap-1.5">
+      <input v-model="counterparty" required minlength="2" placeholder="Counterparty" aria-label="Counterparty" class="w-full min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded lg:col-span-2" />
+      <input v-model="amount" type="number" step="0.01" min="0.01" required aria-label="Invoice amount" class="w-full min-w-0 px-2.5 py-1.5 text-xs border border-slate-300 rounded num-tabular" />
+      <div class="flex gap-1.5 min-w-0 sm:col-span-2 lg:col-span-1">
         <input v-model="dueDate" type="date" required aria-label="Due date" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded" />
-        <button type="submit" class="px-3 py-1.5 bg-teal-700 text-white text-xs font-medium rounded shrink-0">Add</button>
+        <button type="submit" :disabled="submitting" class="px-3 py-1.5 bg-teal-700 disabled:opacity-50 text-white text-xs font-medium rounded shrink-0">
+          {{ submitting ? "..." : "Add" }}
+        </button>
       </div>
     </form>
     <div v-if="error" role="alert" class="text-xs text-rose-600">{{ error }}</div>
 
-    <div class="divide-y divide-slate-100 text-xs">
+    <div v-if="!invoices.length" class="py-6 text-center text-xs text-slate-500">No scheduled invoices yet.</div>
+    <div v-else class="divide-y divide-slate-100 text-xs">
       <div v-for="inv in invoices" :key="inv.id" class="py-2.5 flex flex-wrap items-center justify-between gap-2">
         <div>
           <span class="font-medium text-slate-900">{{ inv.counterparty }}</span>
@@ -74,10 +92,11 @@ async function markPaid(id: string) {
           <button
             v-if="canEdit && inv.status !== 'PAID'"
             type="button"
-            class="px-2.5 py-1 bg-slate-900 text-white rounded hover:bg-slate-800"
+            :disabled="settlingId === inv.id"
+            class="px-2.5 py-1 bg-slate-900 text-white rounded hover:bg-slate-800 disabled:opacity-50"
             @click="markPaid(inv.id)"
           >
-            Settle
+            {{ settlingId === inv.id ? "Settling..." : "Settle" }}
           </button>
         </div>
       </div>

@@ -4,6 +4,26 @@ export interface CashUser {
   role: "OWNER" | "FINANCE_MANAGER" | "VIEWER";
 }
 
+export interface BankAccountItem {
+  id: string;
+  name: string;
+  institution: string;
+  current_balance: number;
+  minimum_buffer: number;
+  is_demo: boolean;
+}
+
+export interface OverviewResponse {
+  is_demo: boolean;
+  accounts: BankAccountItem[];
+  total_cash: number;
+  ar_pending: number;
+  ap_pending: number;
+  runway_days: number;
+  late_payment_alerts: Array<{ invoice_id: string; counterparty: string; amount: number; days_overdue: number }>;
+  expense_breakdown: Array<{ category: string; total: number }>;
+}
+
 export interface ForecastPoint {
   date: string;
   base: number;
@@ -31,6 +51,26 @@ export interface InvoiceItem {
   amount: number;
   due_date: string;
   status: string;
+}
+
+export interface TransactionItem {
+  id: string;
+  tx_date: string;
+  description: string;
+  amount: number;
+  category: string;
+  bank_account_id: string | null;
+}
+
+export interface SavedScenarioItem {
+  id: string;
+  name: string;
+  horizon_days: number;
+  receivable_delay_days: number;
+  payable_deferral_days: number;
+  revenue_growth_pct: number;
+  extra_expense_monthly: number;
+  created_at: string;
 }
 
 export function useCashflowApi() {
